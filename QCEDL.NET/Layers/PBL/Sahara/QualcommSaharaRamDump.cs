@@ -167,6 +167,7 @@ internal sealed class QualcommSaharaRamDump(IQualcommTransport transport)
         if (tableBuffer.Length > 0)
         {
             ReadExactly(tableBuffer, "Sahara debug table");
+            transport.ConsumeTrailingZeroLengthPacket(tableLength);
         }
 
         var regions = new List<QualcommSaharaRamDumpRegion>(tableBuffer.Length / DebugRegionRecordLength);
@@ -270,6 +271,7 @@ internal sealed class QualcommSaharaRamDump(IQualcommTransport transport)
                     progress?.Invoke(new(region, totalCompleted, region.Length));
                 }
 
+                transport.ConsumeTrailingZeroLengthPacket(requestLength);
                 completed += (ulong)requestCompleted;
             }
         }

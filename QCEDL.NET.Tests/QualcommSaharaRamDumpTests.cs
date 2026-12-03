@@ -247,6 +247,7 @@ public sealed class QualcommSaharaRamDumpTests
         Assert.Equal((0x1000UL, (ulong)table.Length), ReadMemoryRequest(memoryReads[0]));
         Assert.Equal((0x8000UL, (ulong)DebugBlockSize), ReadMemoryRequest(memoryReads[1]));
         Assert.Equal((0x8000UL + DebugBlockSize, 3UL), ReadMemoryRequest(memoryReads[2]));
+        Assert.Equal([(ulong)table.Length, DebugBlockSize, 3UL], transport.ZeroLengthPacketChecks);
 
         var dumped = File.ReadAllBytes(output.GetPath("DDR.BIN"));
         Assert.Equal(checked((int)regionLength), dumped.Length);
@@ -507,6 +508,7 @@ internal sealed class RamDumpRecordingTransport : IQualcommTransport
     internal List<byte[]> SentPackets { get; } = [];
     internal List<QualcommSaharaCommand> SentCommands { get; } = [];
     internal List<(int TimeoutMilliseconds, int Count)> ReadCalls { get; } = [];
+    internal List<ulong> ZeroLengthPacketChecks { get; } = [];
 
     public TransportBackend Backend { get; }
     public int TimeoutMilliseconds { get; set; } = 1000;
@@ -548,6 +550,11 @@ internal sealed class RamDumpRecordingTransport : IQualcommTransport
 
     public void SendZeroLengthPacket()
     {
+    }
+
+    public void ConsumeTrailingZeroLengthPacket(ulong transferLength)
+    {
+        ZeroLengthPacketChecks.Add(transferLength);
     }
 
     public void Dispose()

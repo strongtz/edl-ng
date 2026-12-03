@@ -21,6 +21,10 @@ public sealed class LibUsbTransport : IQualcommTransport
     private UsbEndpointReader? _reader;
     private UsbEndpointWriter? _writer;
     private int _timeoutMilliseconds = 1000;
+    private bool _deviceOmitsZeroLengthPackets;
+
+    // A ZLP follows the data immediately; a device that does not send one is detected once.
+    private const int ZeroLengthPacketTimeoutMilliseconds = 200;
 
     public static UsbContext? Context { get; }
 
@@ -141,6 +145,37 @@ public sealed class LibUsbTransport : IQualcommTransport
         if (bytesWritten != 0)
         {
             throw new IOException($"LibUsb zero-length write unexpectedly reported {bytesWritten} bytes.");
+        }
+    }
+
+    public void ConsumeTrailingZeroLengthPacket(ulong transferLength)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // Windows' QDLoader driver keeps reads pending and absorbs ZLPs. With libusb, a
+        // ZLP left unread keeps a single-threaded device (e.g. XBL Sahara) stuck in its
+        // IN transfer, so the next command write times out.
+        var maxPacketSize = _reader!.EndpointInfo?.MaxPacketSize ?? 0;
+        if (_deviceOmitsZeroLengthPackets || transferLength == 0 || maxPacketSize <= 0 ||
+            transferLength % maxPacketSize != 0)
+        {
+            return;
+        }
+
+        var packet = new byte[maxPacketSize];
+        var error = _reader.Read(packet, ZeroLengthPacketTimeoutMilliseconds, out var bytesRead);
+        if (error == Error.Timeout)
+        {
+            LibraryLogger.Debug("LibUsb: device sent no zero-length packet; not waiting for one again.");
+            _deviceOmitsZeroLengthPackets = true;
+            return;
+        }
+
+        ThrowForError(error, "zero-length read");
+        if (bytesRead != 0)
+        {
+            throw new IOException(
+                $"LibUsb expected a zero-length packet after {transferLength} bytes but received {bytesRead} bytes.");
         }
     }
 
