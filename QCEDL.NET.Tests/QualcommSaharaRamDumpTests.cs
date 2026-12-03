@@ -299,21 +299,22 @@ public sealed class QualcommSaharaRamDumpTests
     }
 
     [Fact]
-    public void CollectRamDumpSucceedsWhenFilterMatchesNoRegions()
+    public void CollectRamDumpKeepsDumpWhenFilterMatchesNoRegions()
     {
         var table = BuildTable(new RamDumpRegionDefinition(1, 0x1000, 0, "OCIMEM", "OCIMEM.BIN"));
         using var transport = new RamDumpRecordingTransport(
             TransportBackend.LibUsb,
             BuildMemoryDebug64(0x2000, (ulong)table.Length),
-            table,
-            BuildSimplePacket(QualcommSaharaCommand.ResetResponse));
+            table);
         using var output = new TemporaryDirectory();
 
         var regions = new QualcommSahara(transport).CollectRamDump(output.DirectoryPath, "ocimem");
 
         Assert.Empty(regions);
         Assert.Empty(Directory.EnumerateFiles(output.DirectoryPath));
-        Assert.Equal(QualcommSaharaCommand.Reset, transport.SentCommands[^1]);
+        Assert.Equal(
+            [QualcommSaharaCommand.MemoryRead64Bit, QualcommSaharaCommand.ResetStateMachine],
+            transport.SentCommands);
     }
 
     [Fact]

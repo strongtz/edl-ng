@@ -66,6 +66,18 @@ internal sealed class QualcommSaharaRamDump(IQualcommTransport transport)
                 LibraryLogger.Debug($"Skipping ramdump region '{skippedRegion.FileName}' per segment filter.");
             }
 
+            if (selectedRegions.Count == 0 && regions.Count > 0)
+            {
+                // Keep the dump: restart the Sahara state machine instead of resetting the device, so the
+                // ramdump can be collected again with another filter.
+                LibraryLogger.Info(
+                    "Available ramdump regions: " + string.Join(", ", regions.Select(region => region.FileName)));
+                transport.TimeoutMilliseconds = ControlTimeoutMilliseconds;
+                _resetSent = true;
+                transport.SendData(BuildSimpleCommandPacket(QualcommSaharaCommand.ResetStateMachine));
+                return [];
+            }
+
             var outputPaths = ValidateOutputPaths(outputRoot, selectedRegions);
             var downloadedRegions = new List<QualcommSaharaRamDumpRegion>(selectedRegions.Count);
 

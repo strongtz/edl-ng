@@ -107,7 +107,12 @@ internal sealed class RamDumpCommand
 
             if (regions.Count == 0)
             {
-                Logging.Log("No ramdump regions matched the requested segment filter.", LogLevel.Warning);
+                Logging.Log(
+                    segmentFilter is null
+                        ? "The device reported no ramdump regions."
+                        : "No ramdump regions matched the requested segment filter. The device was left in " +
+                          "ramdump mode; run the command again with another filter to collect it.",
+                    LogLevel.Warning);
             }
             else
             {
